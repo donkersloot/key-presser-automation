@@ -124,3 +124,99 @@ def test_run_actions_exits_when_program_running_cleared(make_clicker):
     thread.join(timeout=2.0)
 
     assert not thread.is_alive()
+
+
+# --- repeat option (one-shot mode) --------------------------------------------
+
+
+def _wait_until_stopped(clicker, timeout=5.0):
+    """Block until the clicker has stopped (running flipped back to False)."""
+    deadline = time.monotonic() + timeout
+    while clicker.running and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert clicker.running is False, "clicker did not stop within the timeout"
+
+
+def test_run_actions_runs_sequence_once_when_repeat_false(make_clicker, fake_keyboard):
+    """With "repeat": false, the actions run exactly one pass, then the clicker
+    returns to the idle (listening) state."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "repeat": False,
+        "actions": [{"type": "key_press", "key": "a", "hold_time": 0}],
+    })
+    clicker.running = True
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    _wait_until_stopped(clicker)
+
+    # Only the sequence stopped; the program is still listening for the hotkey.
+    assert clicker.program_running is True
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+    assert fake_keyboard.events == [("press", "a"), ("release", "a")]
+    assert clicker.running is False
+
+
+def test_repeat_false_rearms_on_every_hotkey_press(make_clicker, fake_keyboard):
+    """Pressing the hotkey again re-arms a completed one-shot sequence."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "repeat": False,
+        "actions": [{"type": "key_press", "key": "a", "hold_time": 0}],
+    })
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+
+    clicker.toggle()  # hotkey: start pass 1
+    _wait_until_stopped(clicker)
+    clicker.toggle()  # hotkey: start pass 2
+    _wait_until_stopped(clicker)
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+    assert fake_keyboard.events == [("press", "a"), ("release", "a")] * 2
+
+
+def test_repeat_false_manual_stop_mid_sequence_has_no_duplicate_stopped_message(
+    make_clicker, fake_keyboard, capsys
+):
+    """A manual hotkey stop mid-sequence prints its own STOPPED message exactly
+    once; the one-shot auto-stop must not add a duplicate."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "repeat": False,
+        "actions": [
+            {"type": "key_press", "key": "a", "hold_time": 0},
+            {"type": "pause", "duration": 5.0},
+            {"type": "key_press", "key": "b", "hold_time": 0},
+        ],
+    })
+    clicker.running = True
+
+    def stop_on_a(key):
+        if key == "a":
+            clicker.toggle()  # user presses the hotkey mid-sequence
+
+    fake_keyboard.on_press = stop_on_a
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    _wait_until_stopped(clicker)
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+    assert fake_keyboard.events == [("press", "a"), ("release", "a")]
+
+    out = capsys.readouterr().out
+    assert out.count("AutoClicker STOPPED") == 1
+    assert "sequence complete" not in out
