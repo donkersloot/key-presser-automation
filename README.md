@@ -4,12 +4,30 @@ A customizable, JSON-configured auto clicker with hotkey support.
 
 ## Installation
 
-1.  **Install Python**: Ensure you have Python 3.x installed.
-2.  **Install Dependencies**:
-    Open a terminal in this folder and run:
+1.  **Install Python**: Ensure you have Python 3.x installed (`python --version` on Windows, `python3 --version` on Linux/macOS).
+
+2.  **Create a virtual environment** (keeps dependencies isolated and avoids permission errors):
+
+    *   **Windows:**
+        ```
+        py -m venv .venv
+        .venv\Scripts\activate
+        ```
+    *   **Linux / macOS:**
+        ```bash
+        python3 -m venv .venv
+        source .venv/bin/activate
+        ```
+
+3.  **Install dependencies** (with the virtual environment activated):
     ```bash
-    pip install pynput
+    pip install -r requirements.txt
     ```
+
+> **Platform notes:**
+> *   **Linux**: Global hotkeys require an **X11** session — `pynput` cannot capture global input on Wayland. If hotkeys aren't detected, log in to an "Xorg" session or grant your user input access (varies by distribution).
+> *   **macOS**: Grant Accessibility permission to your terminal app (System Settings → Privacy & Security → Accessibility) so the hotkey listener and mouse control work.
+> *   When you're done working on the project, run `deactivate` to leave the virtual environment.
 
 ## Configuration
 
@@ -42,6 +60,8 @@ Edit the `config.json` file to define your click sequence.
         *   `duration`: Time to wait (seconds).
 
 ## Usage
+
+> **Note**: Make sure your virtual environment is activated first (see Installation, step 2).
 
 1.  Run the program:
     ```bash
