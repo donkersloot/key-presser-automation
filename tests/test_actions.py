@@ -51,17 +51,16 @@ def test_click_defaults_to_left_button(make_clicker, fake_mouse):
     ]
 
 
-def test_click_unknown_button_string_falls_back_to_right(make_clicker, fake_mouse):
-    """Current behavior: any button string other than 'left' means right."""
+@pytest.mark.parametrize("button", ["middle", "Left", "LEFT", "btn3", None, [], 1])
+def test_click_rejects_unsupported_button_values_without_clicking(make_clicker, fake_mouse, button):
+    """Unsupported values must fail loudly instead of silently producing a right-click."""
     clicker = make_clicker()
     clicker.running = True
 
-    clicker.execute_action({"type": "click", "button": "middle", "hold_time": 0})
+    with pytest.raises(ValueError, match="Unknown mouse button"):
+        clicker.execute_action({"type": "click", "button": button, "hold_time": 0})
 
-    assert fake_mouse.events == [
-        ("press", pynput_mouse.Button.right),
-        ("release", pynput_mouse.Button.right),
-    ]
+    assert fake_mouse.events == []
 
 
 def test_click_default_hold_time_sleeps(make_clicker, fake_mouse):
