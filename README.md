@@ -51,7 +51,7 @@ Edit the `config.json` file to define your click sequence.
 *   **hotkey**: The key to start/stop the clicker (e.g., `<f8>`, `<ctrl>+<alt>+s`).
 *   **actions**: A list of actions to perform in a loop.
     *   **click**: Simulates a mouse click.
-        *   `button`: "left" or "right".
+        *   `button`: "left" or "right" (case-sensitive; unsupported values raise a `ValueError`).
         *   `hold_time`: How long to hold the button down (seconds).
     *   **key_press**: Simulates a keyboard key press.
         *   `key`: The key to press (e.g., "a", "space", "enter", "shift").
