@@ -114,7 +114,17 @@ class AutoClicker:
                 for action in actions:
                     if not self.running or self.active_hotkey != hotkey:
                         break
-                    self.execute_action(action)
+                    try:
+                        self.execute_action(action)
+                    except Exception as e:
+                        # An action raised (e.g. an invalid key/button value):
+                        # stop the routine cleanly instead of letting the
+                        # exception kill this thread while "running" stays True.
+                        print(f"Action failed ({action.get('type')}): {e}")
+                        self.running = False
+                        self.active_hotkey = None
+                        print("AutoClicker STOPPED (action failed)")
+                        break
                 if not repeat and self.running and self.active_hotkey == hotkey:
                     # One-shot mode: a completed pass returns to the idle state.
                     # The guards avoid a duplicate message when the user already

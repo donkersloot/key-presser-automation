@@ -292,3 +292,130 @@ def test_run_actions_switches_routine_when_hotkey_changes(make_clicker, fake_key
         [("press", "a"), ("release", "a")] * 3
         + [("press", "b"), ("release", "b")]
     )
+
+
+# --- action errors (the loop must survive a failing action) ----------------------
+
+
+def _raise_on_multi_char_key(key):
+    """Mimic pynput's controller, which rejects any key string longer than 1 char."""
+    if isinstance(key, str) and len(key) != 1:
+        raise ValueError(key)
+
+
+def test_run_actions_stops_cleanly_when_an_action_raises(make_clicker, fake_keyboard, capsys):
+    """An action that raises (e.g. a key pynput rejects) must stop the routine
+    cleanly instead of killing the loop thread while 'running' stays True."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "actions": [{"type": "key_press", "key": "abc", "hold_time": 0}],
+    })
+    clicker.running = True
+    clicker.active_hotkey = "<f8>"
+    fake_keyboard.on_press = _raise_on_multi_char_key
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    _wait_until_stopped(clicker)
+
+    # The routine stopped, but the loop itself is alive and still listening.
+    assert thread.is_alive(), "run_actions thread died"
+    assert clicker.program_running is True
+    assert clicker.active_hotkey is None
+
+    out = capsys.readouterr().out
+    assert "Action failed (key_press)" in out
+    assert out.count("AutoClicker STOPPED") == 1
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+
+
+def test_run_actions_stops_cleanly_on_invalid_mouse_button(make_clicker, fake_mouse, fake_keyboard, capsys):
+    """The ValueError raised for an unsupported button value stops the routine
+    cleanly instead of killing the loop thread."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "actions": [{"type": "click", "button": "middle", "hold_time": 0}],
+    })
+    clicker.running = True
+    clicker.active_hotkey = "<f8>"
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    _wait_until_stopped(clicker)
+
+    assert thread.is_alive(), "run_actions thread died"
+    assert fake_mouse.events == []  # the invalid button was never pressed
+
+    out = capsys.readouterr().out
+    assert "Action failed (click)" in out
+    assert "Unknown mouse button" in out
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+
+
+def test_routine_can_be_rearmed_after_an_action_error(make_clicker, fake_keyboard):
+    """After a clean error stop, fixing the config and pressing the hotkey again
+    runs the sequence: toggle() reloads the config on every start."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "actions": [{"type": "key_press", "key": "abc", "hold_time": 0}],
+    })
+    fake_keyboard.on_press = _raise_on_multi_char_key
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+
+    clicker.toggle("<f8>")  # start with the broken config
+    _wait_until_stopped(clicker)  # the routine stops cleanly on the error
+
+    # Fix the config on disk and re-arm; the loop must pick up the new actions.
+    with open(clicker.config_path, "w") as f:
+        json.dump({"hotkey": "<f8>", "repeat": False,
+                   "actions": [{"type": "key_press", "key": "a", "hold_time": 0}]}, f)
+    fake_keyboard.on_press = None
+    clicker.toggle("<f8>")
+    _wait_until_stopped(clicker)
+
+    assert fake_keyboard.events == [
+        ("press", "abc"),  # recorded before the raising press() call
+        ("press", "a"),
+        ("release", "a"),
+    ]
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+
+
+def test_repeat_false_action_error_stops_without_duplicate_message(make_clicker, fake_keyboard, capsys):
+    """A failing action in a one-shot sequence stops it exactly once; the
+    one-shot auto-stop must not add a duplicate message."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "repeat": False,
+        "actions": [{"type": "key_press", "key": "abc", "hold_time": 0}],
+    })
+    clicker.running = True
+    clicker.active_hotkey = "<f8>"
+    fake_keyboard.on_press = _raise_on_multi_char_key
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    _wait_until_stopped(clicker)
+
+    out = capsys.readouterr().out
+    assert out.count("AutoClicker STOPPED") == 1
+    assert "sequence complete" not in out
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"

@@ -91,6 +91,8 @@ Edit the `config.json` file to define your click routines. Each hotkey maps to i
 
 > **Note**: The configuration is reloaded every time you start a routine, so you can edit `config.json` while the script is running (just stop and start to apply changes). Changing the set of hotkeys requires restarting the program.
 
+> **Note**: If an action fails (e.g. an unsupported `button` value or a key the platform rejects), the routine stops with a message naming the failing action. Fix the config and press the hotkey again to re-arm — no restart needed.
+
 > **One-shot sequences**: With `"repeat": false` in a routine, a single hotkey press runs the sequence exactly once and automatically returns to the idle state — press the hotkey again to run it once more.
 
 ## Development
