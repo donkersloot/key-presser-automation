@@ -11,10 +11,10 @@ def test_toggle_flips_running(make_clicker):
     clicker = make_clicker({"hotkey": "<f8>", "actions": []})
     assert clicker.running is False
 
-    clicker.toggle()
+    clicker.toggle("<f8>")
     assert clicker.running is True
 
-    clicker.toggle()
+    clicker.toggle("<f8>")
     assert clicker.running is False
 
 
@@ -32,10 +32,10 @@ def test_toggle_reloads_config_on_start(tmp_path, fake_mouse, fake_keyboard):
     )
     assert clicker.config == first
 
-    clicker.toggle()  # start (reloads first)
+    clicker.toggle("<f8>")  # start (reloads first)
     path.write_text(json.dumps(second))
-    clicker.toggle()  # stop
-    clicker.toggle()  # start again (reloads second)
+    clicker.toggle("<f8>")  # stop
+    clicker.toggle("<f8>")  # start again (reloads second)
 
     assert clicker.config == second
 
@@ -59,6 +59,7 @@ def test_run_actions_executes_actions_in_order_until_stopped(make_clicker, fake_
 
     fake_keyboard.on_press = stop_on_a
     clicker.running = True
+    clicker.active_hotkey = "<f8>"
 
     thread = threading.Thread(target=clicker.run_actions, daemon=True)
     thread.start()
@@ -76,6 +77,7 @@ def test_run_actions_loops_repeatedly_while_running(make_clicker, fake_keyboard)
         "actions": [{"type": "key_press", "key": "a", "hold_time": 0}],
     })
     clicker.running = True
+    clicker.active_hotkey = "<f8>"
 
     # Stop after the 5th press to keep the test bounded.
     press_count = {"n": 0}
@@ -146,6 +148,7 @@ def test_run_actions_runs_sequence_once_when_repeat_false(make_clicker, fake_key
         "actions": [{"type": "key_press", "key": "a", "hold_time": 0}],
     })
     clicker.running = True
+    clicker.active_hotkey = "<f8>"
 
     thread = threading.Thread(target=clicker.run_actions, daemon=True)
     thread.start()
@@ -173,9 +176,9 @@ def test_repeat_false_rearms_on_every_hotkey_press(make_clicker, fake_keyboard):
     thread = threading.Thread(target=clicker.run_actions, daemon=True)
     thread.start()
 
-    clicker.toggle()  # hotkey: start pass 1
+    clicker.toggle("<f8>")  # hotkey: start pass 1
     _wait_until_stopped(clicker)
-    clicker.toggle()  # hotkey: start pass 2
+    clicker.toggle("<f8>")  # hotkey: start pass 2
     _wait_until_stopped(clicker)
 
     clicker.program_running = False
@@ -200,10 +203,11 @@ def test_repeat_false_manual_stop_mid_sequence_has_no_duplicate_stopped_message(
         ],
     })
     clicker.running = True
+    clicker.active_hotkey = "<f8>"
 
     def stop_on_a(key):
         if key == "a":
-            clicker.toggle()  # user presses the hotkey mid-sequence
+            clicker.toggle("<f8>")  # user presses the hotkey mid-sequence
 
     fake_keyboard.on_press = stop_on_a
 
@@ -220,3 +224,71 @@ def test_repeat_false_manual_stop_mid_sequence_has_no_duplicate_stopped_message(
     out = capsys.readouterr().out
     assert out.count("AutoClicker STOPPED") == 1
     assert "sequence complete" not in out
+
+
+# --- multiple hotkeys (exclusive toggle) ---------------------------------------
+
+
+MULTI_HOTKEY_CONFIG = {
+    "hotkeys": {
+        "<f8>": {"repeat": True, "actions": [{"type": "key_press", "key": "a", "hold_time": 0}]},
+        "<f9>": {"repeat": False, "actions": [{"type": "key_press", "key": "b", "hold_time": 0}]},
+    },
+}
+
+
+def test_toggle_same_hotkey_twice_stops_the_routine(make_clicker):
+    """Pressing the active hotkey again stops its routine and returns to idle."""
+    clicker = make_clicker(MULTI_HOTKEY_CONFIG)
+    assert clicker.running is False
+    assert clicker.active_hotkey is None
+
+    clicker.toggle("<f8>")
+    assert clicker.running is True
+    assert clicker.active_hotkey == "<f8>"
+
+    clicker.toggle("<f8>")
+    assert clicker.running is False
+    assert clicker.active_hotkey is None
+
+
+def test_toggle_other_hotkey_switches_to_the_new_routine(make_clicker):
+    """Only one routine is active at a time: switching hotkeys swaps the active one."""
+    clicker = make_clicker(MULTI_HOTKEY_CONFIG)
+
+    clicker.toggle("<f8>")
+    clicker.toggle("<f9>")
+
+    assert clicker.running is True
+    assert clicker.active_hotkey == "<f9>"
+
+
+def test_run_actions_switches_routine_when_hotkey_changes(make_clicker, fake_keyboard):
+    """Pressing a second hotkey mid-sequence stops the first routine's loop and
+    runs the second routine instead."""
+    clicker = make_clicker(MULTI_HOTKEY_CONFIG)
+
+    press_count = {"a": 0}
+
+    def switch_on_third_press(key):
+        if key == "a":
+            press_count["a"] += 1
+            if press_count["a"] >= 3:
+                clicker.toggle("<f9>")  # user presses the second hotkey
+
+    fake_keyboard.on_press = switch_on_third_press
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+
+    clicker.toggle("<f8>")  # hotkey: start the looping routine
+    _wait_until_stopped(clicker)
+
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+    assert fake_keyboard.events == (
+        [("press", "a"), ("release", "a")] * 3
+        + [("press", "b"), ("release", "b")]
+    )
