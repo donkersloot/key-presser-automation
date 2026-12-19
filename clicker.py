@@ -6,6 +6,7 @@ from pynput import mouse, keyboard
 
 MOUSE_BUTTONS = {"left": mouse.Button.left, "right": mouse.Button.right}
 
+
 class AutoClicker:
     def __init__(self, config_path='config.json', mouse_controller=None, keyboard_controller=None):
         self.config_path = config_path
