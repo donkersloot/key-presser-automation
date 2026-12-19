@@ -76,11 +76,18 @@ class AutoClicker:
     def run_actions(self):
         while self.program_running:
             if self.running:
+                repeat = self.config.get('repeat', True)
                 actions = self.config.get('actions', [])
                 for action in actions:
                     if not self.running:
                         break
                     self.execute_action(action)
+                if not repeat and self.running:
+                    # One-shot mode: a completed pass returns to the idle state.
+                    # The running guard avoids a duplicate message when the user
+                    # already stopped the sequence manually via the hotkey.
+                    self.running = False
+                    print("AutoClicker STOPPED (sequence complete)")
             else:
                 time.sleep(0.1)
 
