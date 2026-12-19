@@ -2,7 +2,7 @@
     "description": "Clicker config for using the Jackpot to mine bits in The Outer Worlds 2",
     "hotkeys": {
         "<f8>": {
-            "description": "Rapid left clicks (loops while active)",
+            "description": "Attacks 3 times then waits for reward.",
             "repeat": true,
             "actions": [
                 {
