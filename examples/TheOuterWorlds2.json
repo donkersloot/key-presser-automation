@@ -1,0 +1,42 @@
+{
+    "description": "Clicker config for using the Jackpot to mine bits in The Outer Worlds 2",
+    "hotkeys": {
+        "<f8>": {
+            "description": "Attacks 3 times then waits for reward.",
+            "repeat": true,
+            "actions": [
+                {
+                    "type": "pause",
+                    "duration": 1.0
+                },
+                {
+                    "type": "click",
+                    "button": "left",
+                    "hold_time": 0.1
+                },
+                {
+                    "type": "pause",
+                    "duration": 2.0
+                },
+                {
+                    "type": "click",
+                    "button": "left",
+                    "hold_time": 0.1
+                },
+                {
+                    "type": "pause",
+                    "duration": 2.0
+                },
+                {
+                    "type": "click",
+                    "button": "left",
+                    "hold_time": 0.1
+                },
+                {
+                    "type": "pause",
+                    "duration": 5.0
+                }
+            ]
+        }
+    }
+}
