@@ -31,34 +31,48 @@ A customizable, JSON-configured auto clicker with hotkey support.
 
 ## Configuration
 
-Edit the `config.json` file to define your click sequence.
+Edit the `config.json` file to define your click routines. Each hotkey maps to its own routine, so one config can drive several different sequences.
 
-**Example `config.json`:**
+**Example `config.json` (multiple hotkeys):**
 ```json
 {
-  "description": "My custom sequence",
-  "hotkey": "<f8>",
-  "actions": [
-    { "type": "click", "button": "left", "hold_time": 3.0 },
-    { "type": "pause", "duration": 2.0 },
-    { "type": "click", "button": "right", "hold_time": 0.1 },
-    { "type": "pause", "duration": 20.0 }
-  ]
+  "description": "My custom sequences",
+  "hotkeys": {
+    "<f8>": {
+      "description": "Rapid left clicks",
+      "repeat": true,
+      "actions": [
+        { "type": "click", "button": "left", "hold_time": 0.05 },
+        { "type": "pause", "duration": 0.05 }
+      ]
+    },
+    "<f9>": {
+      "description": "Single right click",
+      "repeat": false,
+      "actions": [
+        { "type": "click", "button": "right", "hold_time": 1.5 }
+      ]
+    }
+  }
 }
 ```
 
 *   **description**: Optional. A short text describing what this config does.
-*   **hotkey**: The key to start/stop the clicker (e.g., `<f8>`, `<ctrl>+<alt>+s`).
-*   **repeat**: Optional. `true` (default) loops the action list continuously while running; `false` runs it exactly once per hotkey press, then returns to the idle state.
-*   **actions**: A list of actions to perform in a loop.
-    *   **click**: Simulates a mouse click.
-        *   `button`: "left" or "right" (case-sensitive; unsupported values raise a `ValueError`).
-        *   `hold_time`: How long to hold the button down (seconds).
-    *   **key_press**: Simulates a keyboard key press.
-        *   `key`: The key to press (e.g., "a", "space", "enter", "shift").
-        *   `hold_time`: How long to hold the key down (seconds).
-    *   **pause**: Waits for a specified duration.
-        *   `duration`: Time to wait (seconds).
+*   **hotkeys**: An object mapping each hotkey (e.g., `<f8>`, `<ctrl>+<alt>+s`) to its own routine. Every hotkey must be unique; pressing a hotkey starts its routine (see Usage for the toggle behavior).
+*   Each routine supports the same fields:
+    *   **description**: Optional. A short text describing what this routine does (shown at startup).
+    *   **repeat**: Optional. `true` (default) loops the action list continuously while running; `false` runs it exactly once per hotkey press, then returns to the idle state.
+    *   **actions**: A list of actions to perform in a loop.
+        *   **click**: Simulates a mouse click.
+            *   `button`: "left" or "right" (case-sensitive; unsupported values raise a `ValueError`).
+            *   `hold_time`: How long to hold the button down (seconds).
+        *   **key_press**: Simulates a keyboard key press.
+            *   `key`: The key to press (e.g., "a", "space", "enter", "shift").
+            *   `hold_time`: How long to hold the key down (seconds).
+        *   **pause**: Waits for a specified duration.
+            *   `duration`: Time to wait (seconds).
+
+> **Legacy format**: The older single-hotkey config (`{"hotkey": "<f8>", "actions": [...]}`) is still supported and is treated as a single routine bound to `hotkey`. If both `hotkey` and `hotkeys` are present, `hotkeys` wins.
 
 ## Usage
 
@@ -69,13 +83,15 @@ Edit the `config.json` file to define your click sequence.
     python clicker.py [config_file]
     ```
     *   `[config_file]`: Optional. Path to your JSON config file (defaults to `config.json`).
-2.  Press the configured **hotkey** (default: F8) to START the clicker.
-3.  Press the **hotkey** again to STOP the clicker.
+2.  Press a configured **hotkey** (default: F8) to START its routine.
+3.  Press the same **hotkey** again to STOP it.
 4.  Press **Ctrl+C** in the terminal to exit the program completely.
 
-> **Note**: The configuration is reloaded every time you start the clicker, so you can edit `config.json` while the script is running (just stop and start to apply changes).
+> **Note**: Only one routine runs at a time. Pressing a different hotkey stops the currently running routine and starts the new one; pressing the active hotkey again stops it.
 
-> **One-shot sequences**: With `"repeat": false` in the config, a single hotkey press runs the sequence exactly once and automatically returns to the idle state — press the hotkey again to run it once more.
+> **Note**: The configuration is reloaded every time you start a routine, so you can edit `config.json` while the script is running (just stop and start to apply changes). Changing the set of hotkeys requires restarting the program.
+
+> **One-shot sequences**: With `"repeat": false` in a routine, a single hotkey press runs the sequence exactly once and automatically returns to the idle state — press the hotkey again to run it once more.
 
 ## Development
 

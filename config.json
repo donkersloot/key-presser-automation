@@ -1,46 +1,20 @@
 {
-    "description": "Example AutoClicker Sequence",
-    "hotkey": "<f8>",
-    "actions": [
-        {
-            "type": "pause",
-            "duration": 1.0
+    "description": "Example AutoClicker Config (multiple hotkeys)",
+    "hotkeys": {
+        "<f8>": {
+            "description": "Rapid left clicks (loops while active)",
+            "repeat": true,
+            "actions": [
+                { "type": "click", "button": "left", "hold_time": 0.05 },
+                { "type": "pause", "duration": 0.05 }
+            ]
         },
-        {
-            "type": "click",
-            "button": "left",
-            "hold_time": 1.5
-        },
-        {
-            "type": "pause",
-            "duration": 1.0
-        },
-        {
-            "type": "click",
-            "button": "left",
-            "hold_time": 1.5
-        },
-        {
-            "type": "pause",
-            "duration": 1.0
-        },
-        {
-            "type": "click",
-            "button": "left",
-            "hold_time": 1.5
-        },
-        {
-            "type": "pause",
-            "duration": 1.0
-        },
-        {
-            "type": "click",
-            "button": "left",
-            "hold_time": 1.5
-        },
-        {
-            "type": "pause",
-            "duration": 15.0
+        "<f9>": {
+            "description": "Single right click (runs once per press)",
+            "repeat": false,
+            "actions": [
+                { "type": "click", "button": "right", "hold_time": 1.5 }
+            ]
         }
-    ]
+    }
 }
