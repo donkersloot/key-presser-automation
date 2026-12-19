@@ -49,6 +49,7 @@ Edit the `config.json` file to define your click sequence.
 
 *   **description**: Optional. A short text describing what this config does.
 *   **hotkey**: The key to start/stop the clicker (e.g., `<f8>`, `<ctrl>+<alt>+s`).
+*   **repeat**: Optional. `true` (default) loops the action list continuously while running; `false` runs it exactly once per hotkey press, then returns to the idle state.
 *   **actions**: A list of actions to perform in a loop.
     *   **click**: Simulates a mouse click.
         *   `button`: "left" or "right" (case-sensitive; unsupported values raise a `ValueError`).
@@ -73,6 +74,8 @@ Edit the `config.json` file to define your click sequence.
 4.  Press **Ctrl+C** in the terminal to exit the program completely.
 
 > **Note**: The configuration is reloaded every time you start the clicker, so you can edit `config.json` while the script is running (just stop and start to apply changes).
+
+> **One-shot sequences**: With `"repeat": false` in the config, a single hotkey press runs the sequence exactly once and automatically returns to the idle state — press the hotkey again to run it once more.
 
 ## Development
 
