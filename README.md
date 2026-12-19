@@ -73,3 +73,16 @@ Edit the `config.json` file to define your click sequence.
 4.  Press **Ctrl+C** in the terminal to exit the program completely.
 
 > **Note**: The configuration is reloaded every time you start the clicker, so you can edit `config.json` while the script is running (just stop and start to apply changes).
+
+## Development
+
+### Running the tests
+
+Unit tests use [pytest](https://docs.pytest.org) and need no display, real mouse, or real keyboard — the input controllers are injected as fakes.
+
+With your virtual environment activated, from the project root:
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```

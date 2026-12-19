@@ -4,12 +4,13 @@ import threading
 from pynput import mouse, keyboard
 
 class AutoClicker:
-    def __init__(self, config_path='config.json'):
+    def __init__(self, config_path='config.json', mouse_controller=None, keyboard_controller=None):
         self.config_path = config_path
         self.running = False
         self.program_running = True
-        self.mouse_controller = mouse.Controller()
-        self.keyboard_controller = keyboard.Controller()
+        # Controllers can be injected for testing; defaults to real pynput controllers.
+        self.mouse_controller = mouse_controller if mouse_controller is not None else mouse.Controller()
+        self.keyboard_controller = keyboard_controller if keyboard_controller is not None else keyboard.Controller()
         self.load_config()
 
     def load_config(self):
