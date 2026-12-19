@@ -1,0 +1,126 @@
+"""Unit tests for AutoClicker lifecycle: toggle() and run_actions()."""
+
+import json
+import threading
+import time
+
+from clicker import AutoClicker
+
+
+def test_toggle_flips_running(make_clicker):
+    clicker = make_clicker({"hotkey": "<f8>", "actions": []})
+    assert clicker.running is False
+
+    clicker.toggle()
+    assert clicker.running is True
+
+    clicker.toggle()
+    assert clicker.running is False
+
+
+def test_toggle_reloads_config_on_start(tmp_path, fake_mouse, fake_keyboard):
+    """Config is re-read every time the clicker is started, so edits apply."""
+    path = tmp_path / "config.json"
+    first = {"hotkey": "<f8>", "actions": [{"type": "pause", "duration": 1.0}]}
+    second = {"hotkey": "<f9>", "actions": [{"type": "click", "button": "right"}]}
+    path.write_text(json.dumps(first))
+
+    clicker = AutoClicker(
+        config_path=str(path),
+        mouse_controller=fake_mouse,
+        keyboard_controller=fake_keyboard,
+    )
+    assert clicker.config == first
+
+    clicker.toggle()  # start (reloads first)
+    path.write_text(json.dumps(second))
+    clicker.toggle()  # stop
+    clicker.toggle()  # start again (reloads second)
+
+    assert clicker.config == second
+
+
+def test_run_actions_executes_actions_in_order_until_stopped(make_clicker, fake_mouse, fake_keyboard):
+    """The action loop runs actions in order and halts once running is cleared."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "actions": [
+            {"type": "key_press", "key": "a", "hold_time": 0},
+            {"type": "click", "button": "left", "hold_time": 0},
+            {"type": "key_press", "key": "b", "hold_time": 0},
+        ],
+    })
+
+    # Pressing 'a' stops the clicker; the later actions must not run.
+    def stop_on_a(key):
+        if key == "a":
+            clicker.running = False
+            clicker.program_running = False
+
+    fake_keyboard.on_press = stop_on_a
+    clicker.running = True
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    thread.join(timeout=5.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+    assert fake_keyboard.events == [("press", "a"), ("release", "a")]
+    assert fake_mouse.events == []
+
+
+def test_run_actions_loops_repeatedly_while_running(make_clicker, fake_keyboard):
+    """While running, the configured actions loop continuously."""
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "actions": [{"type": "key_press", "key": "a", "hold_time": 0}],
+    })
+    clicker.running = True
+
+    # Stop after the 5th press to keep the test bounded.
+    press_count = {"n": 0}
+
+    def stop_after_five(key):
+        press_count["n"] += 1
+        if press_count["n"] >= 5:
+            clicker.running = False
+            clicker.program_running = False
+
+    fake_keyboard.on_press = stop_after_five
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    thread.join(timeout=5.0)
+
+    assert not thread.is_alive(), "run_actions did not stop"
+    assert press_count["n"] == 5
+
+
+def test_run_actions_does_nothing_while_stopped(make_clicker, fake_mouse, fake_keyboard):
+    clicker = make_clicker({
+        "hotkey": "<f8>",
+        "actions": [{"type": "click", "button": "left", "hold_time": 0}],
+    })
+    # running stays False
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    time.sleep(0.3)
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive()
+    assert fake_mouse.events == []
+    assert fake_keyboard.events == []
+
+
+def test_run_actions_exits_when_program_running_cleared(make_clicker):
+    clicker = make_clicker({"hotkey": "<f8>", "actions": []})
+
+    thread = threading.Thread(target=clicker.run_actions, daemon=True)
+    thread.start()
+    time.sleep(0.1)
+    clicker.program_running = False
+    thread.join(timeout=2.0)
+
+    assert not thread.is_alive()
