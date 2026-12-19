@@ -3,6 +3,10 @@ import time
 import threading
 from pynput import mouse, keyboard
 
+
+MOUSE_BUTTONS = {"left": mouse.Button.left, "right": mouse.Button.right}
+
+
 class AutoClicker:
     def __init__(self, config_path='config.json', mouse_controller=None, keyboard_controller=None):
         self.config_path = config_path
@@ -32,7 +36,12 @@ class AutoClicker:
         
         if action_type == 'click':
             button_str = action.get('button', 'left')
-            button = mouse.Button.left if button_str == 'left' else mouse.Button.right
+            try:
+                button = MOUSE_BUTTONS[button_str]
+            except (KeyError, TypeError):
+                raise ValueError(
+                    f"Unknown mouse button {button_str!r}; expected one of: 'left', 'right'"
+                ) from None
             hold_time = action.get('hold_time', 0.1)
             
             print(f"Clicking {button_str} button (hold: {hold_time}s)")
