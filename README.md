@@ -127,3 +127,24 @@ With your virtual environment activated, from the project root:
 pip install -r requirements-dev.txt
 pytest
 ```
+
+## Versioning and releases
+
+This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with `v`-prefixed tags (`vMAJOR.MINOR.PATCH`). The config JSON schema is part of the public API, so changes to it follow the same rules:
+
+| Bump | When |
+|---|---|
+| **MAJOR** | Breaking config changes: removing or renaming action types, fields, or the legacy `hotkey` format; behavior changes that break existing user configs |
+| **MINOR** | Backward-compatible additions: new action types, new config options |
+| **PATCH** | Bug fixes, validation improvements, docs, CI |
+
+### Cutting a release
+
+1. Merge the changes to `main`.
+2. Bump `__version__` in `clicker.py` to the new version on `main`.
+3. Tag that commit and push:
+     ```bash
+     git tag -a vX.Y.Z -m "vX.Y.Z"
+     git push origin vX.Y.Z
+     ```
+4. The `build` workflow runs the tests, builds the Linux binary, checks that the tag matches `__version__`, and creates a GitHub release (with auto-generated notes) attaching the binary.

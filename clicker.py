@@ -1,3 +1,5 @@
+__version__ = "1.0.0"
+
 import functools
 import json
 import sys
@@ -389,8 +391,10 @@ if __name__ == "__main__":
     
     parser = argparse.ArgumentParser(description="Python Auto Clicker")
     parser.add_argument("config", nargs="?", default="config.json", help="Path to the configuration file (default: config.json)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args()
 
+    print(f"Python Auto Clicker v{__version__}")
     try:
         clicker = AutoClicker(config_path=args.config)
         clicker.start()
