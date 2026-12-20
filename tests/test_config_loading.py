@@ -1,14 +1,16 @@
 """Unit tests for AutoClicker config loading (load_config).
 
-These tests document current behavior, including the quirk that any
-config-loading problem silently falls back to default config.
+These tests document the loading behavior: a missing config file falls back to
+the defaults, but an existing-but-invalid config raises ConfigError (issue #6:
+fail fast with actionable messages instead of silently running a different
+config).
 """
 
 import json
 
 import pytest
 
-from clicker import AutoClicker
+from clicker import AutoClicker, ConfigError
 
 
 def test_valid_config_is_loaded(tmp_path, fake_mouse, fake_keyboard, capsys):
@@ -33,7 +35,7 @@ def test_valid_config_is_loaded(tmp_path, fake_mouse, fake_keyboard, capsys):
 
 
 def test_missing_config_falls_back_to_defaults(tmp_path, fake_mouse, fake_keyboard, capsys):
-    """Current behavior: a missing config file is not fatal; defaults are used."""
+    """A missing config file is not fatal; defaults are used."""
     clicker = AutoClicker(
         config_path=str(tmp_path / "does-not-exist.json"),
         mouse_controller=fake_mouse,
@@ -44,19 +46,17 @@ def test_missing_config_falls_back_to_defaults(tmp_path, fake_mouse, fake_keyboa
     assert "Error loading config" in capsys.readouterr().out
 
 
-def test_malformed_json_falls_back_to_defaults(tmp_path, fake_mouse, fake_keyboard, capsys):
-    """Current behavior: invalid JSON is not fatal; defaults are used."""
+def test_malformed_json_raises_config_error(tmp_path, fake_mouse, fake_keyboard):
+    """Issue #6: invalid JSON is fatal with a clear message, not a silent fallback."""
     path = tmp_path / "config.json"
     path.write_text("{not valid json!!!")
 
-    clicker = AutoClicker(
-        config_path=str(path),
-        mouse_controller=fake_mouse,
-        keyboard_controller=fake_keyboard,
-    )
-
-    assert clicker.config == {"hotkey": "<f8>", "actions": []}
-    assert "Error loading config" in capsys.readouterr().out
+    with pytest.raises(ConfigError, match="invalid JSON"):
+        AutoClicker(
+            config_path=str(path),
+            mouse_controller=fake_mouse,
+            keyboard_controller=fake_keyboard,
+        )
 
 
 def test_config_without_description_loads_fine(tmp_path, fake_mouse, fake_keyboard, capsys):
@@ -156,20 +156,16 @@ def test_hotkeys_win_over_legacy_hotkey(tmp_path, fake_mouse, fake_keyboard):
 
 
 @pytest.mark.parametrize("hotkeys", [[], {}, "not-an-object", {"<f8>": "not-an-object"}])
-def test_malformed_hotkeys_falls_back_to_defaults(hotkeys, tmp_path, fake_mouse, fake_keyboard, capsys):
-    """A structurally invalid "hotkeys" value is rejected with a clear error,
-    falling back to the default config (current error path)."""
+def test_malformed_hotkeys_raises_config_error(hotkeys, tmp_path, fake_mouse, fake_keyboard):
+    """Issue #6: a structurally invalid "hotkeys" value is rejected with a clear
+    error instead of being swallowed by a silent fallback to defaults."""
     config = {"hotkey": "<f1>", "hotkeys": hotkeys}
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config))
 
-    clicker = AutoClicker(
-        config_path=str(path),
-        mouse_controller=fake_mouse,
-        keyboard_controller=fake_keyboard,
-    )
-
-    assert clicker.config == {"hotkey": "<f8>", "actions": []}
-    assert clicker.routines == {"<f8>": clicker.config}
-    out = capsys.readouterr().out
-    assert "Error loading config" in out
+    with pytest.raises(ConfigError):
+        AutoClicker(
+            config_path=str(path),
+            mouse_controller=fake_mouse,
+            keyboard_controller=fake_keyboard,
+        )

@@ -304,12 +304,13 @@ def _raise_on_multi_char_key(key):
 
 
 def test_run_actions_stops_cleanly_when_an_action_raises(make_clicker, fake_keyboard, capsys):
-    """An action that raises (e.g. a key pynput rejects) must stop the routine
-    cleanly instead of killing the loop thread while 'running' stays True."""
-    clicker = make_clicker({
-        "hotkey": "<f8>",
-        "actions": [{"type": "key_press", "key": "abc", "hold_time": 0}],
-    })
+    """An action that raises at runtime (e.g. a key the platform rejects) must
+    stop the routine cleanly instead of killing the loop thread while 'running'
+    stays True. Load-time validation (issue #6) rejects known-bad values like
+    this before they can be loaded, so the bad action is injected directly into
+    the loaded routines to exercise the runtime guard."""
+    clicker = make_clicker({"hotkey": "<f8>", "actions": []})
+    clicker.routines["<f8>"]["actions"] = [{"type": "key_press", "key": "abc", "hold_time": 0}]
     clicker.running = True
     clicker.active_hotkey = "<f8>"
     fake_keyboard.on_press = _raise_on_multi_char_key
@@ -335,11 +336,11 @@ def test_run_actions_stops_cleanly_when_an_action_raises(make_clicker, fake_keyb
 
 def test_run_actions_stops_cleanly_on_invalid_mouse_button(make_clicker, fake_mouse, fake_keyboard, capsys):
     """The ValueError raised for an unsupported button value stops the routine
-    cleanly instead of killing the loop thread."""
-    clicker = make_clicker({
-        "hotkey": "<f8>",
-        "actions": [{"type": "click", "button": "middle", "hold_time": 0}],
-    })
+    cleanly instead of killing the loop thread. Load-time validation (issue #6)
+    rejects bad button values before they can be loaded, so the bad action is
+    injected directly into the loaded routines to exercise the runtime guard."""
+    clicker = make_clicker({"hotkey": "<f8>", "actions": []})
+    clicker.routines["<f8>"]["actions"] = [{"type": "click", "button": "middle", "hold_time": 0}]
     clicker.running = True
     clicker.active_hotkey = "<f8>"
 
@@ -360,34 +361,32 @@ def test_run_actions_stops_cleanly_on_invalid_mouse_button(make_clicker, fake_mo
     assert not thread.is_alive(), "run_actions did not stop"
 
 
-def test_routine_can_be_rearmed_after_an_action_error(make_clicker, fake_keyboard):
-    """After a clean error stop, fixing the config and pressing the hotkey again
-    runs the sequence: toggle() reloads the config on every start."""
-    clicker = make_clicker({
-        "hotkey": "<f8>",
-        "actions": [{"type": "key_press", "key": "abc", "hold_time": 0}],
-    })
-    fake_keyboard.on_press = _raise_on_multi_char_key
+def test_toggle_rejects_invalid_config_and_reruns_after_fix(make_clicker, fake_keyboard, capsys):
+    """Issue #6: a config that fails validation is rejected at load time — toggle
+    prints the problems and does not start. Fixing the file and pressing the
+    hotkey again runs the sequence: toggle() reloads the config on every start."""
+    clicker = make_clicker({"hotkey": "<f8>", "actions": []})
 
     thread = threading.Thread(target=clicker.run_actions, daemon=True)
     thread.start()
 
-    clicker.toggle("<f8>")  # start with the broken config
-    _wait_until_stopped(clicker)  # the routine stops cleanly on the error
+    # Break the config on disk (a multi-char key is rejected by validation).
+    with open(clicker.config_path, "w") as f:
+        json.dump({"hotkey": "<f8>", "actions": [{"type": "key_press", "key": "abc"}]}, f)
+
+    clicker.toggle("<f8>")  # start with the broken config: rejected, never starts
+    assert clicker.running is False
+    assert clicker.active_hotkey is None
+    assert "Config error" in capsys.readouterr().out
 
     # Fix the config on disk and re-arm; the loop must pick up the new actions.
     with open(clicker.config_path, "w") as f:
         json.dump({"hotkey": "<f8>", "repeat": False,
                    "actions": [{"type": "key_press", "key": "a", "hold_time": 0}]}, f)
-    fake_keyboard.on_press = None
     clicker.toggle("<f8>")
     _wait_until_stopped(clicker)
 
-    assert fake_keyboard.events == [
-        ("press", "abc"),  # recorded before the raising press() call
-        ("press", "a"),
-        ("release", "a"),
-    ]
+    assert fake_keyboard.events == [("press", "a"), ("release", "a")]
 
     clicker.program_running = False
     thread.join(timeout=2.0)
@@ -397,12 +396,11 @@ def test_routine_can_be_rearmed_after_an_action_error(make_clicker, fake_keyboar
 
 def test_repeat_false_action_error_stops_without_duplicate_message(make_clicker, fake_keyboard, capsys):
     """A failing action in a one-shot sequence stops it exactly once; the
-    one-shot auto-stop must not add a duplicate message."""
-    clicker = make_clicker({
-        "hotkey": "<f8>",
-        "repeat": False,
-        "actions": [{"type": "key_press", "key": "abc", "hold_time": 0}],
-    })
+    one-shot auto-stop must not add a duplicate message. The bad action is
+    injected directly into the loaded routines (see the note in
+    test_run_actions_stops_cleanly_when_an_action_raises)."""
+    clicker = make_clicker({"hotkey": "<f8>", "repeat": False, "actions": []})
+    clicker.routines["<f8>"]["actions"] = [{"type": "key_press", "key": "abc", "hold_time": 0}]
     clicker.running = True
     clicker.active_hotkey = "<f8>"
     fake_keyboard.on_press = _raise_on_multi_char_key
