@@ -119,7 +119,7 @@ Edit the `config.json` file to define your click routines. Each hotkey maps to i
 
 ### Running the tests
 
-Unit tests use [pytest](https://docs.pytest.org) and need no display, real mouse, or real keyboard — the input controllers are injected as fakes.
+Unit tests use [pytest](https://docs.pytest.org) and need no real display, mouse, or keyboard — the input controllers are injected as fakes. (On a fully headless machine, `pynput` still needs an X server present to import, so run the tests with `xvfb-run pytest` there.)
 
 With your virtual environment activated, from the project root:
 
