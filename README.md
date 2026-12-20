@@ -29,6 +29,24 @@ A customizable, JSON-configured auto clicker with hotkey support.
 > *   **macOS**: Grant Accessibility permission to your terminal app (System Settings → Privacy & Security → Accessibility) so the hotkey listener and mouse control work.
 > *   When you're done working on the project, run `deactivate` to leave the virtual environment.
 
+### Prebuilt binary (Linux)
+
+Prefer not to set up Python? Every push to `main` and every version tag builds a
+self-contained Linux executable with [PyInstaller](https://pyinstaller.org):
+
+*   Download `auto-clicker-linux-*` from the
+    [Releases page](https://github.com/donkersloot/key-presser-automation/releases)
+    (or from the artifacts of the latest successful `build` workflow run).
+*   Make it executable and run it:
+    ```bash
+    chmod +x auto-clicker-linux-*
+    ./auto-clicker-linux-* [config.json]
+    ```
+
+The binary reads `config.json` from the current directory (or the path you pass)
+and, like the source version, needs an X11 session for global hotkeys. To build
+it yourself, run `./build.sh`.
+
 ## Configuration
 
 Edit the `config.json` file to define your click routines. Each hotkey maps to its own routine, so one config can drive several different sequences.
