@@ -74,6 +74,8 @@ Edit the `config.json` file to define your click routines. Each hotkey maps to i
 
 > **Legacy format**: The older single-hotkey config (`{"hotkey": "<f8>", "actions": [...]}`) is still supported and is treated as a single routine bound to `hotkey`. If both `hotkey` and `hotkeys` are present, `hotkeys` wins.
 
+> **Validation**: Every config is checked when it is loaded (and again whenever you start a routine). All problems are reported at once, each with the exact location of the offending field (e.g. `hotkeys["<f8>"].actions[0].type`). Validation covers hotkey syntax in both config formats, action `type` values, mouse `button` values, `key` names, and the numeric fields (`hold_time`/`duration` must be numbers ≥ 0; `repeat` must be a boolean). An invalid config is fatal: the problems are printed and the program exits with status 1 — it will not silently run a different config. Unknown keys produce a warning but never block loading. A *missing* config file, by contrast, still falls back to the built-in defaults.
+
 ## Usage
 
 > **Note**: Make sure your virtual environment is activated first (see Installation, step 2).
