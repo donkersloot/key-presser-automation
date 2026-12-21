@@ -58,7 +58,23 @@ jobs:
       - name: Install build dependencies
         run: pip install -r requirements.txt pyinstaller
       - name: Build binary
-        run: pyinstaller --onefile --name auto-clicker clicker.py
+        # pynput loads its platform backend through a runtime-computed dynamic
+        # import (importlib.import_module('._xorg', ...)), which PyInstaller's
+        # static analysis cannot see. Without these hidden imports the binary
+        # dies at startup with "No module named 'pynput.keyboard._xorg'".
+        run: |
+          pyinstaller --onefile --name auto-clicker \
+            --hidden-import pynput.keyboard._xorg \
+            --hidden-import pynput.mouse._xorg \
+            clicker.py
+      - name: Smoke test binary
+        # The binary must at least get through `from pynput import mouse,
+        # keyboard` (that import is what broke v1.0.0) and parse its arguments.
+        # --version exits right after the imports, so this needs no display
+        # beyond what importing pynput requires; xvfb provides one.
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          xvfb-run -a ./dist/auto-clicker --version
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
